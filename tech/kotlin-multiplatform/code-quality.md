@@ -18,15 +18,18 @@
 
 ## detekt setup (this repo)
 
+<!-- keep-in-sync: detekt-2.0 facts mirrored in tech/android-native/code-quality.md and tech/android-native-xml/code-quality.md — update all copies together -->
+
 Configured once for all modules in the root `build.gradle.kts` `subprojects {}` block; config + baselines live in `config/detekt/`.
 
 - **Version line matters: use detekt 2.0.x (`dev.detekt`), never the 1.23.x "stable" line.** 1.23.x fails to load under AGP 9 (can't resolve `BaseExtension`) and mis-parses Kotlin 2.4 metadata (floods false positives). Only the 2.0 line supports Kotlin 2.4 / Gradle 9 / AGP 9. As of 2026-07 that line is still **alpha** — pin the exact version (its DSL can shift between alphas).
 - **Most detekt docs/StackOverflow answers are 1.x and are wrong for 2.0.** The renames: plugin id `io.gitlab.arturbosch.detekt` → **`dev.detekt`**; Maven group → **`dev.detekt`**; the ktlint rules artifact `detekt-formatting` → **`detekt-rules-ktlint-wrapper`**; the yml ruleset key `formatting` → **`ktlint`**; `DetektExtension` is now fully lazy (`Property`/`ConfigurableFileCollection`) so use `.set(...)` / `.setFrom(...)`, **not** `baseline = file(...)`. Classes are under `dev.detekt.gradle.*`.
+- **Third-party rule sets must be built for the 2.0 API** — the rule API moved to `dev.detekt.api`, so 1.x artifacts fail to load. For Compose-specific smells use the maintained **io.nlopez `compose-rules`** (detekt-2.0 support from 0.5.x); the older Twitter/appKode artifacts are 1.x-only and unmaintained.
 - **Wiring gotchas that cost time:**
   - The `libs` version-catalog accessor does **not** resolve inside a root `subprojects {}` closure — capture any `libs.*` provider in a root-scope `val` first, then reference that val inside the closure.
   - KMP source sets don't match detekt's default `src/main/kotlin` layout, so the top-level `detekt` task scans nothing unless you set `source.setFrom(...)` with every source set (`commonMain`, `androidMain`, `iosMain`, tests, plus `src/main/kotlin` for the Android app). Missing dirs are ignored, so one uniform list works for every module.
   - detekt 2.0 auto-registers a per-source-set task (`detekt<SourceSet>SourceSet`) and a per-compilation type-resolution task (`detekt<Compilation><Target>`) for each module, **but only the aggregate `detekt` task is wired into `check`** — so only the aggregate needs a baseline. The aggregate runs *without* type resolution (fast, covers all platforms incl. iOS uniformly); type-resolution-only rules don't run, which is an accepted trade-off.
-- **Config:** `config/detekt/detekt.yml` with `buildUponDefaultConfig = true`, so keep it to intentional deviations only (dump defaults for reference with `./gradlew detektGenerateConfig`). Compose composables are PascalCase, so `FunctionNaming: ignoreAnnotated: ['Composable']` is required or every composable is flagged.
+- **Config:** `config/detekt/detekt.yml` with `buildUponDefaultConfig = true`, so keep it to intentional deviations only (dump defaults for reference with `./gradlew detektGenerateConfig`). Compose composables are PascalCase, so `FunctionNaming: ignoreAnnotated: ['Composable']` (nested under the `naming:` ruleset — it is not a top-level key) is required or every composable is flagged.
 - **Baselines:** one per module at `config/detekt/baseline-<module>.xml`, absorbing today's findings so the gate only fails on *new* issues. Regenerate after intentional pre-existing findings with `./gradlew detektBaseline`.
 
 ## ktlint setup (this repo)
@@ -70,6 +73,7 @@ Configured once for all modules in the root `build.gradle.kts` `subprojects {}` 
 ## Checklist
 
 - [ ] detekt + ktlint clean (`./gradlew detekt ktlintCheck`); build green on all targets
+- [ ] Committed configs (`detekt.yml`, `.editorconfig`) and baselines (detekt/ktlint) that only shrink
 - [ ] Pre-commit hook active (`git config core.hooksPath .githooks`)
 - [ ] Conventional commits
 - [ ] No `!!` / dead code / debug logging
