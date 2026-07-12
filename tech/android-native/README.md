@@ -43,5 +43,5 @@ compiler via the Kotlin Compose plugin, `compileSdk`/`targetSdk` at the latest A
 | push-notifications.md | push-notifications | FCM, notification channels (O+), `POST_NOTIFICATIONS` runtime permission (13+), data vs notification |
 | platform-interop.md | platform-interop | Activity Result APIs, runtime permissions, foreground service types (14), WorkManager, AndroidView/ComposeView |
 | realtime-sockets.md | realtime-sockets | OkHttp WebSocket / Ktor client / Socket.IO, lifecycle-aware connection, reconnect/backoff |
-| code-quality.md | code-quality | detekt + ktlint (or Spotless), Android Lint baseline, CI wiring |
+| code-quality.md | code-quality | detekt 2.0 (`dev.detekt`) migration + gotchas, ktlint via `.editorconfig` (or Spotless), Android Lint baseline, CI wiring |
 | legacy-onboarding.md | legacy-onboarding | Kotlin ↔ AGP ↔ Compose-compiler matrix, View → Compose interop migration, audit points |

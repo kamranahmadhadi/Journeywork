@@ -47,5 +47,5 @@ current at setup. *Example, as of July 2026 (illustrative, not a pin): Kotlin 2.
 | security.md | security | R8 shrink/obfuscate, Network Security Config, EncryptedSharedPreferences, no secrets in code, MASVS |
 | ci-cd-release.md | ci-cd-release | Gradle + signing config, AAB via bundle, Fastlane `supply` / Play Publisher, Gradle Managed Devices |
 | push-notifications.md | push-notifications | FCM, notification channels (O+), `POST_NOTIFICATIONS` runtime permission (13+), data vs notification |
-| code-quality.md | code-quality | detekt + ktlint/Spotless, Android Lint for layouts/resources (`HardcodedText`, `RtlHardcoded`), lint baseline, CI wiring |
+| code-quality.md | code-quality | detekt 2.0 (`dev.detekt`) migration + gotchas, ktlint via `.editorconfig`/Spotless, Android Lint for layouts/resources (`HardcodedText`, `RtlHardcoded`), lint baseline, CI wiring |
 | realtime-sockets.md | realtime-sockets | OkHttp WebSocket / Ktor / Socket.IO, connection owned by a repository/ViewModel, reconnect/backoff |
