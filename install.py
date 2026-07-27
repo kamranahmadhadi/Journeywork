@@ -30,6 +30,17 @@ Update behavior (safe by default):
       - files that exist in the project but were never part of the toolkit
         (your own skills/agents) are never touched.
 
+CLAUDE.md:
+    The agents read the project's CLAUDE.md first on every task, so the installer
+    makes sure it exists and explains how agents/skills/tech notes fit together:
+      - no CLAUDE.md    -> creates one (a fill-in stub + the managed section);
+      - CLAUDE.md exists -> APPENDS the "How agents + skills work here" section,
+        wrapped in markers so a later install refreshes just that block and leaves
+        everything you wrote alone;
+      - already has that heading without the markers (hand-written) -> left alone
+        and reported, so you never end up with two competing sections.
+    The section text lives in templates/CLAUDE.section.md — edit it there.
+
 Requires Python 3.8+, standard library only.
 """
 
@@ -45,6 +56,12 @@ from pathlib import Path
 
 COMPONENTS = ("agents", "commands", "skills", "tech")
 MANIFEST_NAME = ".toolkit-manifest.json"
+
+# The CLAUDE.md section the installer maintains in the target project.
+SECTION_TEMPLATE = Path("templates") / "CLAUDE.section.md"
+SECTION_HEADING = "## How agents + skills work here"
+SECTION_START = "<!-- journeywork:agents-skills:start -->"
+SECTION_END = "<!-- journeywork:agents-skills:end -->"
 
 
 def sha256(path: Path) -> str:
@@ -287,6 +304,92 @@ def detect_stacks(project_root: Path, available: list[str]) -> dict:
     return found
 
 
+# --- CLAUDE.md section -------------------------------------------------------
+# Agents read the project's CLAUDE.md first on every task, so it must explain how
+# agents/skills/tech notes relate. The installer owns exactly one marked-off block
+# in that file and never touches the rest of it.
+
+
+def load_section(src_root: Path) -> str | None:
+    """The managed block, marker-wrapped and newline-terminated. None if unavailable."""
+    path = src_root / SECTION_TEMPLATE
+    try:
+        body = path.read_text(encoding="utf-8").strip("\n")
+    except (OSError, UnicodeDecodeError):
+        print(f"warning: cannot read {SECTION_TEMPLATE.as_posix()} from the toolkit "
+              f"— leaving CLAUDE.md untouched")
+        return None
+    return f"{SECTION_START}\n{body}\n{SECTION_END}\n"
+
+
+def claude_md_path(target_root: Path) -> Path:
+    """Where the memory file lives: the project root, or inside ~/.claude for a global install."""
+    if target_root.parent == Path.home():        # user-wide install -> ~/.claude/CLAUDE.md
+        return target_root / "CLAUDE.md"
+    return target_root.parent / "CLAUDE.md"
+
+
+def new_claude_md(target_root: Path, section: str) -> str:
+    if target_root.parent == Path.home():
+        return f"# Claude Code — user-wide instructions\n\n{section}"
+    return (
+        f"# {target_root.parent.name}\n"
+        "\n"
+        "<!-- Fill this in — the agents read it first on every task:\n"
+        "     the stack + the versions actually installed, the build / run / test commands they\n"
+        "     should use verbatim, and this project's non-negotiables (the code-reviewer gate\n"
+        "     enforces whatever you list here). -->\n"
+        "\n"
+        "- **Stack:**\n"
+        "- **Build:**\n"
+        "- **Run:**\n"
+        "- **Test:**\n"
+        "\n"
+        f"{section}"
+    )
+
+
+def sync_claude_md(target_root: Path, src_root: Path, dry_run: bool) -> None:
+    """Create CLAUDE.md, or append/refresh the managed section in an existing one."""
+    section = load_section(src_root)
+    if section is None:
+        return
+    path = claude_md_path(target_root)
+
+    if not path.is_file():
+        action, content = "created", new_claude_md(target_root, section)
+    else:
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            print(f"warning: cannot read {path} — leaving it untouched")
+            return
+        if SECTION_START in text and SECTION_END in text:
+            head, _, rest = text.partition(SECTION_START)
+            _, _, tail = rest.partition(SECTION_END)
+            content = head + section.rstrip("\n") + tail
+            action = "unchanged" if content == text else "section refreshed"
+        elif SECTION_HEADING in text:
+            print(f"  [{'CLAUDE.md':>26}] already has \"{SECTION_HEADING}\" without the managed "
+                  f"markers — left as-is")
+            print(f"{'':>30}(delete that section and re-run to adopt the maintained version)")
+            return
+        else:
+            action, content = "section appended", text.rstrip("\n") + "\n\n" + section
+
+    if action == "unchanged":
+        return
+    if not dry_run:
+        try:
+            path.write_text(content, encoding="utf-8")
+        except OSError as err:
+            print(f"warning: could not write {path}: {err}")
+            return
+    print(f"  [{action:>26}] {path}")
+    if action == "created":
+        print(f"{'':>30}Fill in the stack, build/run/test commands, and non-negotiables.")
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Install/update Journeywork (a Claude Code engineering toolkit) into a project.",
@@ -433,6 +536,10 @@ def main() -> int:
             else "locally modified — review before deleting"
         print(f"  [{'obsolete':>26}] {rel_str}  ({state}; no longer in the toolkit)")
 
+    # CLAUDE.md lives outside .claude/ and is co-owned with the user, so it is never
+    # tracked in the manifest — the markers alone make the section idempotent.
+    sync_claude_md(target_root, src_root, args.dry_run)
+
     if not args.dry_run:
         manifest_out = {
             "toolkit_source": str(src_root),
@@ -451,11 +558,15 @@ def main() -> int:
         print("Skipped files carry project-local changes (e.g. knowledge saved by /retro).")
         print("Merge toolkit changes by hand, or rerun with --force to overwrite them")
         print("(each overwritten file keeps a .bak copy of your version).")
-    if not args.dry_run and counts["new"] and not (target_root.parent / "CLAUDE.md").exists() \
-            and target_root.name == ".claude" and target_root.parent != Path.home():
+    # Fallback: sync_claude_md above normally creates this file. If it is still missing
+    # (unreadable template, or the write failed), say so rather than leaving the project
+    # without the one file every agent reads first.
+    if not args.dry_run and not claude_md_path(target_root).is_file():
         print()
         print("Tip: this project has no CLAUDE.md yet — create one stating the stack,")
         print("build/run/test commands, and non-negotiables; the agents read it first.")
+        if (src_root / SECTION_TEMPLATE).is_file():
+            print(f"Start from {(src_root / SECTION_TEMPLATE).as_posix()}.")
     return 0
 
 

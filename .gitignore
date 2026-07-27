@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+
+# Python (install.py bytecode)
+__pycache__/
+*.py[cod]
