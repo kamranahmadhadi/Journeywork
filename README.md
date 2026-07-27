@@ -82,15 +82,28 @@ python3 "$JOURNEYWORK/install.py"
 python3 "$JOURNEYWORK/install.py" ~/.claude
 ```
 
-After installing, add a short `CLAUDE.md` at the project root (stack, build/run/test commands,
-non-negotiables) — e.g. for React Native:
+### CLAUDE.md
+
+The agents read the project's `CLAUDE.md` first on every task, so the installer maintains it for you:
+
+- **No `CLAUDE.md`** → it creates one: a fill-in stub plus a **"How agents + skills work here"**
+  section explaining how agents, skills, and tech notes relate.
+- **`CLAUDE.md` already exists** → it **appends** that section, leaving everything you wrote intact.
+- The section is wrapped in `<!-- journeywork:agents-skills:start/end -->` markers, so a later
+  install refreshes just that block — your own content, inside or outside the file, is never
+  rewritten. A hand-written section under the same heading (no markers) is left alone and reported.
+
+The section text lives in [`templates/CLAUDE.section.md`](templates/CLAUDE.section.md) — edit it
+there. A user-wide install writes to `~/.claude/CLAUDE.md` instead.
+
+You still fill in the part only you know — the stack + installed versions, the exact
+build/run/test commands, and the project's non-negotiables (the code-reviewer gate enforces
+whatever you list). E.g. for React Native:
 
 ```markdown
 # MyApp
 - Stack: React Native <your installed version>, Expo (EAS), TypeScript
 - Run: npx expo start · Test: npx tsc --noEmit && npx eslint . && npx jest
-- Before working in any area, read .claude/skills/<area>/SKILL.md, then
-  .claude/tech/react-native/<area>.md if it exists (stack-specific notes).
 ```
 
 Re-run the same command any time to **update**. Updates are safe by default: the installer tracks
@@ -101,8 +114,8 @@ each is kept). Files it renamed/removed upstream are reported as obsolete, never
 Manual copying of `agents/`, `commands/`, `skills/`, and `tech/` into `.claude/` still works too.
 
 All paths inside these files (`skills/...`, `tech/...`) are relative to that `.claude` directory.
-Then give each project a `CLAUDE.md` stating its stack, build/run/test commands, and
-non-negotiables — the agents read it first on every task (the installer reminds you if it's missing).
+`CLAUDE.md` is the exception — it stays at the project root, is co-owned with you, and is never
+tracked in the manifest; only the marked-off section is maintained.
 
 ## Layout
 
@@ -115,6 +128,8 @@ commands/   /new-app /add-feature /audit-app /upgrade-deps /prd /design /build /
 skills/     28 stack-agnostic knowledge areas (SKILL.md each) — principles that hold in any stack
 tech/       stack-specific supplements: tech/<stack>/<area>.md with the concrete libraries,
             APIs, versions, and gotchas for one technology
+templates/  CLAUDE.section.md — the "How agents + skills work here" section the installer
+            creates or appends into the project's own CLAUDE.md (not copied into .claude/)
 ```
 
 **How skills and tech folders relate:** every skill teaches the universal rules for its area
